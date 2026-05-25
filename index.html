@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="PHY-Wave: Physics-Guided Spatial Audio Generation with Controllable Latent Diffusion Models">
+  <meta name="keywords" content="PHY-Wave, spatial audio generation, FOA, latent diffusion models, physics-guided audio">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PHY-Wave: Physics-Guided Spatial Audio Generation with Controllable Latent Diffusion Models</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f2;
+      --panel: #ffffff;
+      --ink: #171a1f;
+      --muted: #626b76;
+      --line: #dde3e8;
+      --soft: #eef2f4;
+      --axis-x: #315f86;
+      --axis-y: #2d7965;
+      --axis-z: #8a5c9f;
+      --source: #d0772e;
+      --start: #2f7a63;
+      --end: #b66a2f;
+      --shadow: 0 14px 38px rgba(28, 38, 52, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans", "Google Sans", Arial, ui-sans-serif, system-ui, sans-serif;
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 36px));
+      margin: 0 auto 64px;
+    }
+
+    .hero {
+      padding: 46px 0 22px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 19px;
+      font-weight: 500;
+    }
+
+    h1 {
+      margin: 0 auto;
+      max-width: 1040px;
+      font-family: "Google Sans", "Noto Sans", Arial, ui-sans-serif, system-ui, sans-serif;
+      font-size: clamp(25px, 3.3vw, 38px);
+      line-height: 1.12;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .abstract {
+      width: min(900px, 100%);
+      margin: 20px auto 0;
+      padding-top: 12px;
+      text-align: center;
+      border-top: 1px solid var(--line);
+    }
+
+    .abstract h2 {
+      margin: 0 0 12px;
+      font-size: 28px;
+      font-weight: 720;
+    }
+
+    .abstract p {
+      margin: 0;
+      color: #2c333b;
+      font-size: 16px;
+      text-align: justify;
+      line-height: 1.65;
+    }
+
+    .examples {
+      margin-top: 34px;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .section-head p {
+      margin: 0;
+      max-width: 780px;
+      margin-inline: auto;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .canvas-legend {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px;
+      background: rgba(255, 255, 255, .84);
+      border: 1px solid rgba(210, 218, 225, .9);
+      border-radius: 999px;
+      color: #45515c;
+      font-size: 11px;
+      font-weight: 760;
+      pointer-events: none;
+    }
+
+    .canvas-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .listener-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 14px;
+      height: 14px;
+      color: #fff;
+      background: #171a1f;
+      border-radius: 50%;
+      font-size: 9px;
+      font-weight: 850;
+      line-height: 1;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--source);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .sample-card {
+      min-width: 0;
+      overflow: hidden;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 24%, rgba(255, 255, 255, .95), rgba(241, 245, 247, .74) 58%, rgba(232, 237, 241, .92)),
+        linear-gradient(180deg, #f8fafb, #eef2f4);
+      border-bottom: 1px solid var(--line);
+    }
+
+    canvas.trajectory {
+      display: block;
+      width: 100%;
+      aspect-ratio: 640 / 430;
+    }
+
+    .time-badge {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      padding: 3px 8px;
+      color: #36414c;
+      background: rgba(255, 255, 255, .82);
+      border: 1px solid rgba(210, 218, 225, .9);
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .sample-body {
+      padding: 15px 16px 16px;
+    }
+
+    .sample-kicker {
+      margin: 0 0 9px;
+      color: var(--axis-x);
+      font-size: 12px;
+      font-weight: 830;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .prompt {
+      margin: 0 0 8px;
+      color: #20262d;
+      font-size: 14px;
+    }
+
+    .player-row {
+      display: grid;
+      gap: 7px;
+    }
+
+    .player-row span {
+      color: #3b4650;
+      font-weight: 780;
+      font-size: 12px;
+    }
+
+    .player-row em {
+      color: var(--muted);
+      font-style: normal;
+      font-weight: 650;
+    }
+
+    audio {
+      width: 100%;
+      height: 36px;
+    }
+
+    footer {
+      margin-top: 30px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 1040px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .section-head { align-items: start; }
+    }
+
+    @media (max-width: 700px) {
+      main { width: min(100% - 24px, 1220px); }
+      .hero { padding-top: 30px; }
+      .section-head { display: block; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <h1>PHY-Wave: Physics-Guided Spatial Audio Generation with Controllable Latent Diffusion Models</h1>
+      <p class="eyebrow">Anonymous Authors</p>
+      <section class="abstract" aria-labelledby="abstract-title">
+        <h2 id="abstract-title">Abstract</h2>
+        <p>Generating spatial audio from text is important for immersive applications such as VR/AR and gaming. First-Order Ambisonics (FOA) provides a practical device-agnostic format for representing three-dimensional sound fields. However, existing text-to-FOA methods are largely data-driven and may produce signals that violate acoustic relations between source direction and distance. They also separate descriptive and parametric control, forcing users to trade usability for precision. We present <i>PHY-Wave</i>, a physics-guided latent diffusion model for controllable text-to-FOA generation. PHY-Wave unifies natural-language and trajectory control through a shared waypoint-caption representation, and augments diffusion training with two differentiable acoustic priors: spherical-harmonic direction consistency and inverse-square distance consistency. To support dynamic spatial generation, we further construct a 300K-clip FOA dataset with diverse sound categories and source trajectories. Experiments show that the proposed priors help PHY-Wave generate spatially consistent FOA audio while maintaining competitive audio quality. Further analysis shows that these physics priors improve spatial consistency during training and can also be used as inference-time guidance for training-free spatial refinement.</p>
+      </section>
+    </header>
+
+    <section class="examples" aria-labelledby="examples-title">
+      <div class="section-head">
+        <div>
+          <h2 id="examples-title">Audio Samples</h2>
+          <p>For headphone playback, generated FOA signals are rendered into binaural previews using HRTF-based spatial decoding.</p>
+        </div>
+      </div>
+      <div class="grid" id="sample-grid"></div>
+    </section>
+
+  </main>
+
+  <script>
+    const SAMPLES = [
+      {
+        trajectoryType: "static",
+        caption: "Someone snores lightly from very close behind-left, above ear level.",
+        audio: "audio/snore_static_behind_left.wav",
+        waypoints: [[0,120,20,0.800000011920929],[1.111111044883728,120,20,0.800000011920929],[2.222222089767456,120,20,0.800000011920929],[3.3333330154418945,120,20,0.800000011920929],[4.444444179534912,120,20,0.800000011920929],[5.555555820465088,120,20,0.800000011920929],[6.666666030883789,120,20,0.800000011920929],[7.777778148651123,120,20,0.800000011920929],[8.88888931274414,120,20,0.800000011920929],[10,120,20,0.800000011920929]]
+      },
+      {
+        trajectoryType: "circular",
+        caption: "Someone snores lightly while the sound circles around the listener from front-left toward rear-right at ear level.",
+        audio: "audio/snore_circular_front_left_to_rear_right.wav",
+        waypoints: [[0,55,0,4],[1.111111044883728,35.5555534362793,0,4],[2.222222089767456,16.111108779907227,0,4],[3.3333330154418945,-3.333332061767578,0,4],[4.444444179534912,-22.777780532836914,0,4],[5.555555820465088,-42.22221755981445,0,4],[6.666666030883789,-61.66666793823242,0,4],[7.777778148651123,-81.1111068725586,0,4],[8.88888931274414,-100.5555648803711,0,4],[10,-120,0,4]]
+      },
+      {
+        trajectoryType: "recede",
+        caption: "A repeating whistle comes from behind-right, slightly below ear level, receding from nearby to far away.",
+        audio: "audio/whistle_recede_behind_right.wav",
+        waypoints: [[0,-120,-10,2],[1.111111044883728,-120,-10,3.3333330154418945],[2.222222089767456,-120,-10,4.666666030883789],[3.3333330154418945,-120,-10,6],[4.444444179534912,-120,-10,7.333333969116211],[5.555555820465088,-120,-10,8.666666984558105],[6.666666030883789,-120,-10,10],[7.777778148651123,-120,-10,11.333333015441895],[8.88888931274414,-120,-10,12.666667938232422],[10,-120,-10,14]]
+      },
+      {
+        trajectoryType: "static",
+        caption: "Someone types and clicks on a computer keyboard nearby at front-right, at ear level.",
+        audio: "audio/keyboard_static_front_right.wav",
+        waypoints: [[0,-45,0,1.2000000476837158],[1.111111044883728,-45,0,1.2000000476837158],[2.222222089767456,-45,0,1.2000000476837158],[3.3333330154418945,-45,0,1.2000000476837158],[4.444444179534912,-45,0,1.2000000476837158],[5.555555820465088,-45,0,1.2000000476837158],[6.666666030883789,-45,0,1.2000000476837158],[7.777778148651123,-45,0,1.2000000476837158],[8.88888931274414,-45,0,1.2000000476837158],[10,-45,0,1.2000000476837158]]
+      },
+      {
+        trajectoryType: "linear",
+        caption: "A train horn moves straight from the left side to the right side in front of the listener, at ear level.",
+        audio: "audio/train_linear_left_to_right.wav",
+        waypoints: [[0,63.434913635253906,0,5.59017276763916],[1.111111044883728,57.263519287109375,0,4.623178005218506],[2.222222089767456,48.00919723510742,0,3.7372241020202637],[3.3333330154418945,33.68351745605469,0,3.0048859119415283],[4.444444179534912,12.524227142333984,0,2.561445951461792],[5.555555820465088,-12.524297714233398,0,2.561445951461792],[6.666666030883789,-33.6835823059082,0,3.0048859119415283],[7.777778148651123,-48.0092658996582,0,3.7372241020202637],[8.88888931274414,-57.26359558105469,0,4.623178958892822],[10,-63.43498229980469,0,5.59017276763916]]
+      },
+      {
+        trajectoryType: "approach",
+        caption: "A motorcycle engine revs from behind-right, approaching from far away to very close.",
+        audio: "audio/motorcycle_approach_behind_right.wav",
+        waypoints: [[0,-122,0,15],[1.111111044883728,-122,0,13.44444465637207],[2.222222089767456,-122,0,11.888888359069824],[3.3333330154418945,-122,0,10.333333015441895],[4.444444179534912,-122,0,8.777777671813965],[5.555555820465088,-122,0,7.222221851348877],[6.666666030883789,-122,0,5.666666030883789],[7.777778148651123,-122,0,4.111111164093018],[8.88888931274414,-122,0,2.555553913116455],[10,-122,0,1]]
+      }
+    ];
+
+    const grid = document.getElementById("sample-grid");
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    function titleCase(value) {
+      const labels = {
+        static: "Static",
+        circular: "Circular",
+        linear: "Linear",
+        recede: "Recede",
+        approach: "Approach"
+      };
+      return labels[value] || value.replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase());
+    }
+
+    function renderCards() {
+      grid.innerHTML = SAMPLES.map((sample, index) => `
+        <article class="sample-card" data-index="${index}">
+          <div class="canvas-wrap">
+            <canvas class="trajectory" aria-label="3D synchronized trajectory for audio sample ${index + 1}"></canvas>
+            <div class="canvas-legend" aria-hidden="true">
+              <span><i class="listener-mark">L</i>Listener</span>
+              <span><i class="dot"></i>Source</span>
+            </div>
+            <span class="time-badge" data-readout>t=0.00s</span>
+          </div>
+          <div class="sample-body">
+            <p class="sample-kicker">
+              ${escapeHtml(titleCase(sample.trajectoryType))}
+            </p>
+            <p class="prompt"><strong>Prompt:</strong> "${escapeHtml(sample.caption)}"</p>
+            <div class="player-row">
+              <span>Generated FOA audio <em>(binaural preview)</em></span>
+              <audio class="sample-audio" controls preload="metadata" src="${sample.audio}"></audio>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function clamp(value, lo, hi) {
+      return Math.max(lo, Math.min(hi, value));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function interpolateWaypoint(points, time) {
+      if (!points.length) return [0, 0, 0, 1];
+      if (time <= points[0][0]) return points[0].slice();
+      for (let i = 0; i < points.length - 1; i++) {
+        const p = points[i];
+        const q = points[i + 1];
+        if (time <= q[0]) {
+          const r = (time - p[0]) / Math.max(1e-6, q[0] - p[0]);
+          return [time, lerp(p[1], q[1], r), lerp(p[2], q[2], r), lerp(p[3], q[3], r)];
+        }
+      }
+      return points[points.length - 1].slice();
+    }
+
+    function sphToCart(azDeg, elDeg, dist) {
+      const az = azDeg * Math.PI / 180;
+      const el = elDeg * Math.PI / 180;
+      const flat = dist * Math.cos(el);
+      return {
+        x: flat * Math.sin(az),
+        y: flat * Math.cos(az),
+        z: dist * Math.sin(el)
+      };
+    }
+
+    function sampleTime(sample, audio) {
+      const maxTime = sample.waypoints[sample.waypoints.length - 1][0] || 10;
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        return clamp((audio.currentTime / audio.duration) * maxTime, 0, maxTime);
+      }
+      return clamp(audio.currentTime || 0, 0, maxTime);
+    }
+
+    function denseWaypoints(sample, count = 260) {
+      const maxTime = sample.waypoints[sample.waypoints.length - 1][0] || 10;
+      const points = [];
+      for (let i = 0; i <= count; i++) {
+        points.push(interpolateWaypoint(sample.waypoints, (maxTime * i) / count));
+      }
+      return points;
+    }
+
+    function project(cart, layout) {
+      const x = layout.cx + (-cart.x + cart.y * 0.46) * layout.scale;
+      const y = layout.cy + (-cart.x * 0.14 - cart.y * 0.55 - cart.z * 1.22) * layout.scale;
+      return [x, y];
+    }
+
+    function drawLine(ctx, points, color, width, dash = []) {
+      if (points.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      points.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDot(ctx, xy, color, radius, stroke = "#fff") {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(xy[0], xy[1], radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawListenerMark(ctx, layout) {
+      const center = project({x: 0, y: 0, z: 0}, layout);
+      ctx.save();
+      ctx.fillStyle = "#171a1f";
+      ctx.beginPath();
+      ctx.arc(center[0], center[1], 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 9px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("L", center[0], center[1] + 0.5);
+      ctx.restore();
+    }
+
+    function drawGrid(ctx, layout, maxRadius) {
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(126, 141, 155, .25)";
+      ctx.fillStyle = "#65717d";
+      ctx.font = "11px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let r = 1; r <= 4; r++) {
+        const radius = (maxRadius * r) / 4;
+        const ring = [];
+        for (let i = 0; i <= 96; i++) {
+          const a = (i / 96) * Math.PI * 2;
+          ring.push(project({x: Math.sin(a) * radius, y: Math.cos(a) * radius, z: 0}, layout));
+        }
+        drawLine(ctx, ring, "rgba(126, 141, 155, .28)", 1);
+      }
+
+      const axes = [
+        [{x: 0, y: 0, z: 0}, {x: 0, y: maxRadius, z: 0}, "front", "#315f86"],
+        [{x: 0, y: 0, z: 0}, {x: 0, y: -maxRadius, z: 0}, "back", "#315f86"],
+        [{x: 0, y: 0, z: 0}, {x: maxRadius, y: 0, z: 0}, "left", "#2d7965"],
+        [{x: 0, y: 0, z: 0}, {x: -maxRadius, y: 0, z: 0}, "right", "#2d7965"],
+        [{x: 0, y: 0, z: 0}, {x: 0, y: 0, z: maxRadius * 0.62}, "up", "#8a5c9f"]
+      ];
+
+      for (const [a, b, label, color] of axes) {
+        const start = project(a, layout);
+        const end = project(b, layout);
+        drawLine(ctx, [start, end], color, 1.8);
+        ctx.fillStyle = color;
+        ctx.fillText(label, end[0], end[1] - 12);
+      }
+
+      drawListenerMark(ctx, layout);
+      ctx.restore();
+    }
+
+    function drawTimeline(ctx, sample, time, width, height) {
+      const x0 = 18;
+      const x1 = width - 18;
+      const y = height - 34;
+      const maxTime = sample.waypoints[sample.waypoints.length - 1][0] || 10;
+      const progress = clamp(time / maxTime, 0, 1);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(126, 141, 155, .35)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d0772e";
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x0 + (x1 - x0) * progress, y);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawSample(card) {
+      const sample = SAMPLES[Number(card.dataset.index)];
+      const canvas = card.querySelector("canvas.trajectory");
+      const audio = card.querySelector("audio");
+      const readout = card.querySelector("[data-readout]");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width));
+      const height = Math.max(220, Math.floor(rect.height));
+
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const dense = denseWaypoints(sample);
+      const carts = dense.map(point => sphToCart(point[1], point[2], point[3]));
+      const maxRadius = Math.max(1.2, ...carts.map(c => Math.hypot(c.x, c.y)), ...carts.map(c => Math.abs(c.z) * 1.45));
+      const layout = {
+        cx: width * 0.5,
+        cy: height * 0.48,
+        scale: Math.min(width * 0.32, height * 0.28) / maxRadius
+      };
+
+      const time = sampleTime(sample, audio);
+      const cur = interpolateWaypoint(sample.waypoints, time);
+      const curCart = sphToCart(cur[1], cur[2], cur[3]);
+      const curPoint = project(curCart, layout);
+      const floorPoint = project({x: curCart.x, y: curCart.y, z: 0}, layout);
+      const path = carts.map(cart => project(cart, layout));
+      const floorPath = carts.map(cart => project({x: cart.x, y: cart.y, z: 0}, layout));
+      const elapsedPath = dense
+        .filter(point => point[0] <= time)
+        .map(point => project(sphToCart(point[1], point[2], point[3]), layout));
+
+      drawGrid(ctx, layout, maxRadius);
+      drawLine(ctx, floorPath, "rgba(49, 95, 134, .25)", 2, [5, 6]);
+      drawLine(ctx, path, "rgba(49, 95, 134, .55)", 5);
+      drawLine(ctx, path, "#315f86", 2.5);
+      drawLine(ctx, elapsedPath, "#d0772e", 4);
+
+      const start = sample.waypoints[0];
+      const end = sample.waypoints[sample.waypoints.length - 1];
+      drawDot(ctx, project(sphToCart(start[1], start[2], start[3]), layout), "#2f7a63", 5);
+      drawDot(ctx, project(sphToCart(end[1], end[2], end[3]), layout), "#6f7a84", 4);
+
+      drawLine(ctx, [floorPoint, curPoint], "rgba(208, 119, 46, .42)", 2);
+      drawDot(ctx, floorPoint, "rgba(208, 119, 46, .30)", 4, "rgba(255,255,255,.72)");
+      drawDot(ctx, curPoint, "#d0772e", 8);
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(208, 119, 46, .22)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(curPoint[0], curPoint[1], 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      drawTimeline(ctx, sample, time, width, height);
+
+      readout.textContent = `t=${time.toFixed(2)}s`;
+    }
+
+    function drawAll() {
+      document.querySelectorAll(".sample-card").forEach(drawSample);
+    }
+
+    renderCards();
+
+    document.querySelectorAll("audio").forEach(audio => {
+      ["loadedmetadata", "timeupdate", "seeking", "seeked", "play", "pause", "ended", "error"].forEach(eventName => {
+        audio.addEventListener(eventName, drawAll);
+      });
+    });
+
+    window.addEventListener("resize", drawAll);
+
+    function frame() {
+      drawAll();
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
